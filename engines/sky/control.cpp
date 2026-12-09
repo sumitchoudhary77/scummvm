@@ -1633,7 +1633,7 @@ bool Control::getYesNo(char *text, uint bufSize) {
 	TextResource *dlgText = new TextResource(dlgTextDat, 1, 0, MPNL_X+2, textY, 0, DO_NOTHING, _system, _screenBuf);
 	dlgText->drawToScreen(WITH_MASK);
 
-	while (!quitPanel) {
+	while (!quitPanel && !Engine::shouldQuit()) {
 		if (mouseType != wantMouse) {
 			mouseType = wantMouse;
 			_skyMouse->spriteMouse(mouseType, 0, 0);
@@ -1645,6 +1645,11 @@ bool Control::getYesNo(char *text, uint bufSize) {
 			free(dlgTextDat);
 			delete dlgText;
 			return retVal;
+		}
+		if (_action == kSkyActionSkip) {
+			quitPanel = true;
+			retVal = false;
+			break;
 		}
 		Common::Point mouse = _system->getEventManager()->getMousePos();
 		if ((mouse.y >= 83) && (mouse.y <= 110)) {
@@ -1911,7 +1916,7 @@ uint16 Control::saveRestorePanel(bool allowSave) {
 		_mouseClicked = false;
 		delay(ANIM_DELAY);
 		if (!_controlPanel)
-			return clickRes;
+			break;
 		if (_action == kSkyActionSkip) { // escape pressed
 			_mouseClicked = false;
 			clickRes = CANCEL_PRESSED;
@@ -1922,7 +1927,7 @@ uint16 Control::saveRestorePanel(bool allowSave) {
 			if (dirtyBufStr != "") {
 				clickRes = handleClick(lookList[0]);
 				if (!_controlPanel) //game state was destroyed
-					return clickRes;
+					break;
 				if (clickRes == GAME_SAVED) {
 					saveGameTexts[_selectedGame] = dirtyBufStr;
 					saveDescriptions(saveGameTexts);
@@ -1966,8 +1971,10 @@ uint16 Control::saveRestorePanel(bool allowSave) {
 						// The save button will not animate for an empty string save name
 						// and the save action will be ignored
 						clickRes = handleClick(lookList[cnt]);
-						if (!_controlPanel) //game state was destroyed
-							return clickRes;
+						if (!_controlPanel) { //game state was destroyed
+							quitPanel = true;
+							break;
+						}
 
 						if (clickRes == SHIFTED) {
 							_selectedGame = _firstText;
@@ -1992,7 +1999,7 @@ uint16 Control::saveRestorePanel(bool allowSave) {
 				}
 			}
 
-		if (_mouseClicked) {
+		if (!quitPanel && _mouseClicked) {
 			if ((mouse.x >= GAME_NAME_X) && (mouse.x <= GAME_NAME_X + PAN_LINE_WIDTH) &&
 				(mouse.y >= GAME_NAME_Y) && (mouse.y <= GAME_NAME_Y + PAN_CHAR_HEIGHT * MAX_ON_SCREEN)) {
 
@@ -2004,7 +2011,7 @@ uint16 Control::saveRestorePanel(bool allowSave) {
 				refreshNames = true;
 			}
 		}
-		if (!haveButton)
+		if (!quitPanel && !haveButton)
 			buttonControl(NULL);
 	}
 
